@@ -72,13 +72,15 @@
     <!-- 固定車主釋出區塊（僅 Owner 顯示） -->
     <div id="ownerReleaseCard" class="card hidden">
       <h3>📤 釋出我的固定車位</h3>
+      <label>結束日期（預設與上方查詢日相同，即釋出 1 天）</label>
+      <input type="date" id="releaseEndDate" />
       <label>釋出原因</label>
       <select id="releaseReason">
         <option value="請假">請假</option>
         <option value="車維修">車維修</option>
         <option value="車保養">車保養</option>
       </select>
-      <button class="btn-primary" onclick="submitRelease()">確認釋出當日車位</button>
+      <button class="btn-primary" onclick="submitRelease()">確認釋出車位</button>
     </div>
 
     <!-- 當日釋出車位清單 -->
@@ -174,6 +176,14 @@
           };
           dateInput.min = fmt(today);
           dateInput.max = fmt(maxDate);
+           // 同步限制「釋出結束日期」的可選範圍，並預設帶入與查詢日相同（1 天）
+          const endDateInput = document.getElementById('releaseEndDate');
+          if (endDateInput) {
+            const minEnd = dateInput.value || fmt(today);
+            endDateInput.min = minEnd;
+            endDateInput.max = fmt(maxDate);
+            endDateInput.value = minEnd;
+          }
         }
 
         // 2. 動態產生釋出原因下拉選單（並保留原本選中的項目）
@@ -284,21 +294,34 @@
       if (res.success) await loadData();
     }
 
-    // 固定車主釋出車位
+        // 固定車主釋出車位（支援範圍，預設 1 天）
     async function submitRelease() {
-      const date = document.getElementById('datePicker').value;
+      const startDate = document.getElementById('datePicker').value;
+      const endDate = document.getElementById('releaseEndDate').value || startDate;
       const reason = document.getElementById('releaseReason').value;
+
+      if (endDate < startDate) {
+        alert('結束日期不能早於開始日期');
+        return;
+      }
+
       const res = await callGAS({
         action: 'releaseSpot',
         userId: currentUserId,
-        date, reason
+        date: startDate,
+        endDate: endDate,
+        reason
       });
       alert(res.message);
       if (res.success) {
-        await sendGroupMsg(`📢 車位釋出\n${currentUser.name} 因「${reason}」釋出 ${date} 的 ${currentUser.defaultSpot} 車位！`);
+        const rangeText = startDate === endDate
+          ? startDate
+          : `${startDate} ～ ${endDate}（共 ${res.successDates.length} 天）`;
+        await sendGroupMsg(`📢 車位釋出\n${currentUser.name} 因「${reason}」釋出 ${rangeText} 的 ${currentUser.defaultSpot} 車位！`);
         await loadData();
       }
     }
+
 
     // 認領車位
     async function claimSpot(recordId, spotId, date) {
