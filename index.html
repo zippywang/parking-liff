@@ -29,6 +29,16 @@
     .release-header { display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
     .meta { font-size: 13px; color: #555; margin-top: 4px; }
     .hidden { display: none; }
+    /* 月曆總覽樣式 */
+    .cal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-weight: 600; font-size: 15px; }
+    .cal-header button { width: auto; padding: 4px 12px; margin: 0; font-size: 13px; background: #e5e7eb; color: #333; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+    .cal-weekday { font-size: 12px; color: #666; padding: 4px 0; font-weight: 600; }
+    .cal-day { min-height: 48px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 4px 2px; font-size: 13px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: space-between; background: #fff; }
+    .cal-day.disabled { background: #f8fafc; color: #cbd5e1; cursor: default; border-color: #f1f5f9; }
+    .cal-day.selected { border: 2px solid #06c755; background: #f0fdf4; font-weight: 600; }
+    .cal-badge { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 99px; background: #dbeafe; color: #1d4ed8; }
+    .cal-empty { background: transparent; border: none; cursor: default; }
     #loading { text-align: center; padding: 40px 0; color: #666; }
   </style>
 </head>
@@ -69,6 +79,16 @@
       <div id="dateBadge" style="margin-top:8px;"></div>
     </div>
 
+    <!-- 期限內空位月曆總覽 -->
+    <div class="card">
+      <div class="cal-header">
+        <button onclick="changeCalMonth(-1)">◀ 上月</button>
+        <span id="calTitle">2026年 12月</span>
+        <button onclick="changeCalMonth(1)">下月 ▶</button>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+    </div>
+
     <!-- 固定車主釋出區塊（僅 Owner 顯示） -->
     <div id="ownerReleaseCard" class="card hidden">
       <h3>📤 釋出我的固定車位</h3>
@@ -98,6 +118,10 @@
 
     let currentUserId = '';
     let currentUser = null;
+    let globalOpenCounts = {};
+    let globalMaxDays = 30;
+    let calYear = new Date().getFullYear();
+    let calMonth = new Date().getMonth(); // 0-11
 
     // 取得今天日期 YYYY-MM-DD
     function getTodayStr() {
@@ -229,6 +253,13 @@
       }
 
       renderReleases(data.releases);
+      
+      globalOpenCounts = data.openCounts || {};
+      globalMaxDays = (data.settings && data.settings.maxReleaseDays) ? data.settings.maxReleaseDays : 30;
+      const picked = new Date((document.getElementById('datePicker').value || getTodayStr()) + 'T00:00:00');
+      calYear = picked.getFullYear();
+      calMonth = picked.getMonth();
+      renderCalendar();
     }
 
 
@@ -351,6 +382,62 @@
         await sendGroupMsg(`↩️ 取消釋出\n${currentUser.name} 已收回 ${date} 的 ${spotId} 車位。`);
       }
       await loadData();
+    }
+
+    // 切換月曆月份
+    function changeCalMonth(delta) {
+      calMonth += delta;
+      if (calMonth < 0) { calMonth = 11; calYear--; }
+      if (calMonth > 11) { calMonth = 0; calYear++; }
+      renderCalendar();
+    }
+
+    // 渲染月曆與每日剩餘車位數量
+    function renderCalendar() {
+      document.getElementById('calTitle').innerText = `${calYear}年 ${calMonth + 1}月`;
+      const grid = document.getElementById('calGrid');
+      const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+      let html = weekdays.map(w => `<div class="cal-weekday">${w}</div>`).join('');
+
+      const firstDay = new Date(calYear, calMonth, 1).getDay();
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      const todayStr = getTodayStr();
+      const todayD = new Date(todayStr + 'T00:00:00');
+      const maxD = new Date(todayD);
+      maxD.setDate(maxD.getDate() + globalMaxDays);
+      const offset = todayD.getTimezoneOffset() * 60000;
+      const maxStr = new Date(maxD.getTime() - offset).toISOString().split('T')[0];
+      const selectedDate = document.getElementById('datePicker').value;
+
+      // 補齊月初空白格
+      for (let i = 0; i < firstDay; i++) {
+        html += `<div class="cal-empty"></div>`;
+      }
+
+      // 填入每一天
+      for (let d = 1; d <= daysInMonth; d++) {
+        const mStr = String(calMonth + 1).padStart(2, '0');
+        const dStr = String(d).padStart(2, '0');
+        const fullDate = `${calYear}-${mStr}-${dStr}`;
+        const inRange = (fullDate >= todayStr && fullDate <= maxStr);
+        const count = globalOpenCounts[fullDate] || 0;
+
+        let cls = 'cal-day';
+        if (!inRange) cls += ' disabled';
+        if (fullDate === selectedDate) cls += ' selected';
+
+        const badge = (inRange && count > 0) ? `<span class="cal-badge">${count}</span>` : '';
+        const clickAttr = inRange ? `onclick="selectCalDate('${fullDate}')"` : '';
+
+        html += `<div class="${cls}" ${clickAttr}><span>${d}</span>${badge}</div>`;
+      }
+      grid.innerHTML = html;
+    }
+
+    // 點擊月曆上的某一天直接查詢
+    function selectCalDate(dateStr) {
+      document.getElementById('datePicker').value = dateStr;
+      loadData();
     }
 
     init();
