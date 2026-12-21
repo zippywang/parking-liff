@@ -79,16 +79,6 @@
       <div id="dateBadge" style="margin-top:8px;"></div>
     </div>
 
-    <!-- 期限內空位月曆總覽 -->
-    <div class="card">
-      <div class="cal-header">
-        <button onclick="changeCalMonth(-1)">◀ 上月</button>
-        <span id="calTitle">2026年 12月</span>
-        <button onclick="changeCalMonth(1)">下月 ▶</button>
-      </div>
-      <div class="cal-grid" id="calGrid"></div>
-    </div>
-
     <!-- 固定車主釋出區塊（僅 Owner 顯示） -->
     <div id="ownerReleaseCard" class="card hidden">
       <h3>📤 釋出我的固定車位</h3>
@@ -103,6 +93,16 @@
       <button class="btn-primary" onclick="submitRelease()">確認釋出車位</button>
     </div>
 
+    <!-- 期限內空位月曆總覽 -->
+    <div class="card">
+      <div class="cal-header">
+        <button onclick="changeCalMonth(-1)">◀ 上月</button>
+        <span id="calTitle">2026年 12月</span>
+        <button onclick="changeCalMonth(1)">下月 ▶</button>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+    </div>
+    
     <!-- 當日釋出車位清單 -->
     <div class="card">
       <h3>🅿️ 當日釋出車位清單</h3>
